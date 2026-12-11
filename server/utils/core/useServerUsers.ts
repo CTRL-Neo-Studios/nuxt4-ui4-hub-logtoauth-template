@@ -1,10 +1,13 @@
 import { db, schema } from "@nuxthub/db"
 import {useServerAuth} from "#server/utils/core/useServerAuth";
-import {H3Event} from "h3";
+import type { RequestEvent } from "nuxt/server";
 import {eq} from "drizzle-orm";
 import {userAbilities} from "#shared/abilities/userAbilities";
 import type { User, UserInsert } from "#shared/types/db"
 import {satisfies} from "#shared/utils/roles";
+
+// nuxt-authorization still types its event as h3 v1 H3Event; it only reads event.context.
+type AuthorizeEvent = Parameters<typeof authorize>[0]
 
 export function useServerUsers() {
 	const $auth = useServerAuth()
@@ -16,14 +19,14 @@ export function useServerUsers() {
 		})
 	}
 
-	async function getUsersHandler(event: H3Event): Promise<User[]> {
-		await authorize(event, userAbilities().listUsers)
+	async function getUsersHandler(event: RequestEvent): Promise<User[]> {
+		await authorize(event as AuthorizeEvent, userAbilities().listUsers)
 
 		return await db.query.user.findMany()
 	}
 
-	async function getUserHandler(event: H3Event, targetUserId: string): Promise<User | undefined> {
-		await authorize(event, userAbilities().getUser)
+	async function getUserHandler(event: RequestEvent, targetUserId: string): Promise<User | undefined> {
+		await authorize(event as AuthorizeEvent, userAbilities().getUser)
 
 		const targetUser = await getDbUserFromId(targetUserId)
 		if (!targetUser) return undefined
@@ -37,8 +40,8 @@ export function useServerUsers() {
 		return publicFields as User
 	}
 
-	async function editUserHandler(event: H3Event, targetUserId: string, values: UserInsert): Promise<User | undefined> {
-		await authorize(event, userAbilities().editUser, await getDbUserFromId(targetUserId))
+	async function editUserHandler(event: RequestEvent, targetUserId: string, values: UserInsert): Promise<User | undefined> {
+		await authorize(event as AuthorizeEvent, userAbilities().editUser, await getDbUserFromId(targetUserId))
 
 		const user = await $auth.requireUser(event)
 		const { id, createdAt, updatedAt, role, banned, banReason, banExpires, emailVerified, ...safeValues } = values
@@ -59,8 +62,8 @@ export function useServerUsers() {
 		return updatedUser
 	}
 
-	async function deleteUserHandler(event: H3Event, targetUserId: string): Promise<User | undefined> {
-		await authorize(event, userAbilities().deleteUser, await getDbUserFromId(targetUserId))
+	async function deleteUserHandler(event: RequestEvent, targetUserId: string): Promise<User | undefined> {
+		await authorize(event as AuthorizeEvent, userAbilities().deleteUser, await getDbUserFromId(targetUserId))
 
 		const [deletedUser] = await db.delete(schema.user)
 			.where(eq(schema.user.id, targetUserId))
@@ -69,8 +72,8 @@ export function useServerUsers() {
 		return deletedUser
 	}
 
-	async function promoteUserHandler(event: H3Event, targetUserId: string): Promise<User | undefined> {
-		await authorize(event, userAbilities().promoteUser, await getDbUserFromId(targetUserId))
+	async function promoteUserHandler(event: RequestEvent, targetUserId: string): Promise<User | undefined> {
+		await authorize(event as AuthorizeEvent, userAbilities().promoteUser, await getDbUserFromId(targetUserId))
 
 		const [user] = await db.update(schema.user)
 			.set({
@@ -82,8 +85,8 @@ export function useServerUsers() {
 		return user
 	}
 
-	async function demoteUserHandler(event: H3Event, targetUserId: string): Promise<User | undefined> {
-		await authorize(event, userAbilities().demoteUser, await getDbUserFromId(targetUserId))
+	async function demoteUserHandler(event: RequestEvent, targetUserId: string): Promise<User | undefined> {
+		await authorize(event as AuthorizeEvent, userAbilities().demoteUser, await getDbUserFromId(targetUserId))
 
 		const [user] = await db.update(schema.user)
 			.set({
@@ -95,8 +98,8 @@ export function useServerUsers() {
 		return user
 	}
 
-	async function banUserHandler(event: H3Event, targetUserId: string, banReason?: string, banExpires?: Date): Promise<User | undefined> {
-		await authorize(event, userAbilities().banUser, await getDbUserFromId(targetUserId))
+	async function banUserHandler(event: RequestEvent, targetUserId: string, banReason?: string, banExpires?: Date): Promise<User | undefined> {
+		await authorize(event as AuthorizeEvent, userAbilities().banUser, await getDbUserFromId(targetUserId))
 
 		const [user] = await db.update(schema.user)
 			.set({
@@ -110,8 +113,8 @@ export function useServerUsers() {
 		return user
 	}
 
-	async function unbanUserHandler(event: H3Event, targetUserId: string): Promise<User | undefined> {
-		await authorize(event, userAbilities().unbanUser, await getDbUserFromId(targetUserId))
+	async function unbanUserHandler(event: RequestEvent, targetUserId: string): Promise<User | undefined> {
+		await authorize(event as AuthorizeEvent, userAbilities().unbanUser, await getDbUserFromId(targetUserId))
 
 
 		const [user] = await db.update(schema.user)
